@@ -21,12 +21,20 @@ class Mxserver < Formula
     (share/"mxserver").install "mxserver-kernel-helper.sh" if File.exist?("mxserver-kernel-helper.sh")
   end
 
+  def post_install
+    (var/"mxserver").mkpath
+    # Write mxserver.env once (random tokens, 0600); init-env keeps
+    # an existing file, so tokens survive brew upgrade/restart.
+    system bin/"mxserver", "init-env", var/"mxserver/mxserver.env"
+  end
+
   service do
     run [opt_bin/"mxserver",
          "-addr", ":8081",
          "-data", var/"mxserver/data",
          "-profiles", var/"mxserver/profiles",
-         "-ui", opt_share/"mxserver/ui"]
+         "-ui", opt_share/"mxserver/ui",
+         "-env", var/"mxserver/mxserver.env"]
     keep_alive true
     log_path var/"log/mxserver.log"
     error_log_path var/"log/mxserver.log"
@@ -36,6 +44,8 @@ class Mxserver < Formula
     <<~EOS
       Dashboard: http://127.0.0.1:8081
       Start with: brew services start mxserver
+      Log in with the CONTROL_TOKEN in:
+        #{var}/mxserver/mxserver.env
       The mihomo kernel is downloaded and managed by mxserver on
       first run. For TUN/root-kernel mode, install from source with
       `make install-server` instead (privileged helper + sudoers).
@@ -43,6 +53,6 @@ class Mxserver < Formula
   end
 
   test do
-    assert_match "mxserver", shell_output("#{bin}/mxserver -h 2>&1", 2)
+    assert_match "listen address", shell_output("#{bin}/mxserver -h 2>&1")
   end
 end
